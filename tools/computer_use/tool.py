@@ -161,6 +161,13 @@ def _get_backend() -> ComputerUseBackend:
             if backend_name in {"cua", "cua-driver", ""}:
                 from tools.computer_use.cua_backend import CuaDriverBackend
                 _backend = CuaDriverBackend()
+            elif backend_name == "unreal":
+                # Perception backend for custom-rendered UIs (Unreal, MetaHuman,
+                # Quixel, ...) where AX trees are empty. Detector tree + luna
+                # region labels + recursive focus. Actuation via cua-driver
+                # (desktop scope for the RDP-hybrid). See hermes_unreal pkg.
+                from hermes_unreal.backend import UnrealPerceptionBackend
+                _backend = UnrealPerceptionBackend()
             elif backend_name == "noop":  # pragma: no cover
                 _backend = _NoopBackend()
             else:
