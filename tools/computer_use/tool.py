@@ -988,7 +988,11 @@ def _format_elements(elements: List[UIElement], max_lines: int = 40) -> List[str
     out: List[str] = []
     for e in elements[:max_lines]:
         label = e.label.replace("\n", " ")[:60]
-        out.append(f"  #{e.index} {e.role} {label!r} @ {e.bounds}"
+        # Backends may withhold geometry from the model (SOM protocols where
+        # the numbered mark IS the selector — e.g. the unreal backend): treat
+        # empty/all-zero bounds as "don't show".
+        at = f" @ {e.bounds}" if (e.bounds and any(e.bounds)) else ""
+        out.append(f"  #{e.index} {e.role} {label!r}{at}"
                    + (f" [{e.app}]" if e.app else ""))
     if len(elements) > max_lines:
         out.append(f"  ... +{len(elements) - max_lines} more (call capture with app= to narrow)")
