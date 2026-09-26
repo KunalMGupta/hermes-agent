@@ -1578,12 +1578,26 @@ class AIAgent:
         OpenAI and OpenRouter (error: ``unsupported_api_for_model``).
         Detect these so the correct api_mode is set regardless of
         which provider is serving the model.
+
+        GPT-6.x the same way, and the prefix test is why this needed saying
+        twice. ``gpt-6-luna`` failed the ``gpt-5`` test, fell through to
+        /v1/chat/completions and was refused there:
+
+            400: Function tools with reasoning_effort are not supported for
+            gpt-6-luna in /v1/chat/completions. To use function tools, use
+            /v1/responses or set reasoning_effort to 'none'.
+
+        Verified live 2026-09-25: gpt-5.6-luna and gpt-6-luna behave
+        identically on both endpoints — both refused on chat/completions with
+        tools unless reasoning is off, both fine on /v1/responses with tools
+        and ``reasoning: {"effort": "low"}``. Nothing about gpt-6 is special;
+        it was the version test that did not survive a major bump.
         """
         m = model.lower()
         # Strip vendor prefix (e.g. "openai/gpt-5.4" → "gpt-5.4")
         if "/" in m:
             m = m.rsplit("/", 1)[-1]
-        return m.startswith("gpt-5")
+        return m.startswith("gpt-5") or m.startswith("gpt-6")
 
     @staticmethod
     def _provider_model_requires_responses_api(

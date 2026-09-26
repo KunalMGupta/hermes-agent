@@ -425,6 +425,25 @@ DEFAULT_CONTEXT_LENGTHS = {
     # GPT-5.6 series (Sol/Terra/Luna, GA 2026-07-09) — 1.05M on the direct
     # OpenAI API (same as gpt-5.5). Codex OAuth caps these at 272K.
     # (Lookups length-sort keys at match time, so dict order is cosmetic.)
+    #
+    # GPT-6 series (Sol/Luna/Astra) — also 1.05M, per models.dev on
+    # 2026-09-25: {'context': 1050000, 'input': 922000, 'output': 128000},
+    # identical to the 5.6 line. Added because the live probe is not the
+    # safety net it looks like: models.dev is read through a disk cache that
+    # is served at ANY age, so a cache written before a model existed makes
+    # every probe miss and lands here. That is exactly what happened — a
+    # 24-day-old cache with 47 OpenAI models and no gpt-6 in it, so
+    # gpt-6-luna took the 256K default and warned, while the model it is a
+    # version bump of was resolving 1.05M from the same file.
+    #
+    # No generic "gpt-6" entry, deliberately. "gpt-5": 400000 below covers
+    # the base/mini/codex variants because those numbers are known; the shape
+    # of a gpt-6-mini is not, and inventing 400K for an unknown slug would
+    # replace a conservative wrong answer with a confident one. An unlisted
+    # gpt-6-* still takes the 256K fallback and says so.
+    "gpt-6-luna": 1050000,
+    "gpt-6-sol": 1050000,
+    "gpt-6-astra": 1050000,
     "gpt-5.6-luna": 1050000,
     "gpt-5.6-terra": 1050000,
     "gpt-5.6-sol": 1050000,
