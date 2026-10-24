@@ -2532,6 +2532,7 @@ class ContextCompressor(ContextEngine):
         proactive_prune_min_result_chars: int = 8000,
         proactive_prune_min_reclaim_tokens: int = 4096,
         min_tail_user_messages: int = 1,
+        keep_task_prompt: bool = False,
     ):
         self.model = model
         self.base_url = base_url
@@ -2590,6 +2591,9 @@ class ContextCompressor(ContextEngine):
         # one until the prompt has regrown the tokens just reclaimed.
         self._proactive_prune_rearm_tokens: int = 0
         self.min_tail_user_messages = min_tail_user_messages
+        # Keep the first non-system message verbatim through EVERY
+        # compaction, not just the first (see _effective_protect_first_n).
+        self.keep_task_prompt = bool(keep_task_prompt)
         self.summary_target_ratio = max(0.10, min(summary_target_ratio, 0.80))
         self.quiet_mode = quiet_mode
         # Output-token reservation: the provider carves max_tokens out of the
@@ -5142,8 +5146,17 @@ This compaction should PRIORITISE preserving all information related to the focu
         resumed-head region; disk-persisted restarts rely on the content prefix,
         while the metadata branch covers in-process handoff messages.
         """
+        # What decay leaves. ``keep_task_prompt`` is for a task that is ONE
+        # user message followed by a long tool loop (studio's executor):
+        # there the first message is the task itself, and decaying to 0 put
+        # it in the compressible middle on the second compaction, and the
+        # task survived only inside a summary the model is told to treat as
+        # reference (tests/agent/test_compression_keeps_task_prompt.py).
+        # Keeping just that one message cannot fossilise a growing head
+        # (#11996): it is one message, not N early turns.
+        decayed = 1 if getattr(self, "keep_task_prompt", False) else 0
         if self.compression_count >= 1 or self._previous_summary:
-            return 0
+            return decayed
         if messages and self.protect_first_n > 0:
             # Probe only the early handoff shape created by a resumed compacted
             # session. Summary-looking tail content should keep normal tail
@@ -5155,7 +5168,7 @@ This compaction should PRIORITISE preserving all information related to the focu
                 self._is_context_summary_message(msg)
                 for msg in messages[first_non_system:restart_probe_end]
             ):
-                return 0
+                return decayed
         return self.protect_first_n
 
     def _protect_head_size(self, messages: List[Dict[str, Any]]) -> int:

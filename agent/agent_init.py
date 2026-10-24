@@ -1947,6 +1947,12 @@ def init_agent(
             compression_min_tail_users = 1
     if compression_min_tail_users < 1:
         compression_min_tail_users = 1
+    # Keep the first message (the task) through every compaction, not only
+    # the first (compression.keep_task_prompt; see
+    # ContextCompressor._effective_protect_first_n).  Off by default.
+    compression_keep_task_prompt = str(
+        _compression_cfg.get("keep_task_prompt", False)
+    ).lower() in {"true", "1", "yes"}
     # Cap on compression retry rounds before a turn gives up with "max
     # compression attempts reached" (compression.max_attempts).  Hardcoding 3
     # strands sessions that legitimately need more rounds — e.g. a restart
@@ -2547,6 +2553,7 @@ def init_agent(
             proactive_prune_min_result_chars=compression_proactive_prune_min_chars,
             proactive_prune_min_reclaim_tokens=compression_proactive_prune_min_reclaim,
             min_tail_user_messages=compression_min_tail_users,
+            keep_task_prompt=compression_keep_task_prompt,
         )
     _bind_session_state = getattr(agent.context_compressor, "bind_session_state", None)
     if callable(_bind_session_state):
