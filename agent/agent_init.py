@@ -1827,6 +1827,21 @@ def init_agent(
     # single turn; the runtime already executes such batches concurrently.
     agent._parallel_tool_call_guidance = bool(_agent_section.get("parallel_tool_call_guidance", True))
 
+    # Three more stable-tier blocks made optional, same shape as the two
+    # above.  All default True, so nothing changes unless asked.
+    #
+    # They are worth switching off for a single-purpose agent — one driving a
+    # remote screen through an MCP server, say — where each is not merely
+    # verbose but wrong: the help pointer sends it to Hermes's own docs and
+    # tells it to call skill_view, which such an agent does not have; the
+    # steering protocol describes an out-of-band channel nothing sends on; and
+    # the profile note warns about writing to directories it cannot reach.
+    # Together they are ~500 tokens of instruction competing with the
+    # instructions that matter.
+    agent._hermes_help_guidance = bool(_agent_section.get("hermes_help_guidance", True))
+    agent._steer_channel_note = bool(_agent_section.get("steer_channel_note", True))
+    agent._profile_hint = bool(_agent_section.get("profile_hint", True))
+
     # Local Python toolchain probe toggle.  Default True.  When False,
     # the probe is skipped entirely (no subprocess calls, no system-prompt
     # line).  Useful for users on exotic setups where the probe heuristics

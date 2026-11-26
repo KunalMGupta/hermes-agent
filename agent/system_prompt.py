@@ -313,8 +313,12 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
         # Fallback to hardcoded identity
         stable_parts.append(DEFAULT_AGENT_IDENTITY)
 
-    # Pointer to the hermes-agent skill + docs for user questions about Hermes itself.
-    stable_parts.append(HERMES_AGENT_HELP_GUIDANCE)
+    # Pointer to the hermes-agent skill + docs for user questions about Hermes
+    # itself.  Gated by config.yaml ``agent.hermes_help_guidance`` (default
+    # True): an agent with no skills tools cannot follow it, and one built for
+    # a single task is not going to be asked about Hermes.
+    if getattr(agent, "_hermes_help_guidance", True):
+        stable_parts.append(HERMES_AGENT_HELP_GUIDANCE)
 
     # Universal task-completion / no-fabrication guidance.  Applied to ALL
     # models regardless of tool_use_enforcement gating — the failure modes
@@ -359,7 +363,10 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
 
     # Steering only lands inside tool results, so it's only reachable when the
     # agent has tools. Static text → byte-stable prompt (no cache hit).
-    if agent.valid_tool_names:
+    # Gated by config.yaml ``agent.steer_channel_note`` (default True) — a
+    # front end that never sends on that channel pays ~275 tokens per request
+    # to describe a protocol nothing uses.
+    if agent.valid_tool_names and getattr(agent, "_steer_channel_note", True):
         stable_parts.append(STEER_CHANNEL_NOTE)
 
     # Computer-use — goes in as its own block rather than being merged into
@@ -514,12 +521,17 @@ def build_system_prompt_parts(agent: Any, system_message: Optional[str] = None) 
     # mid-session, so this doesn't break the prompt cache.
     # See file_safety._resolve_active_profile_name + classify_cross_profile_target
     # for the matching tool-side guard.
+    # Gated by config.yaml ``agent.profile_hint`` (default True). An agent
+    # with no filesystem tools cannot write to another profile, so the warning
+    # costs tokens to forbid something already impossible.
     try:
         from agent.file_safety import _resolve_active_profile_name
         active_profile = _resolve_active_profile_name()
     except Exception:
         active_profile = "default"
-    if active_profile == "default":
+    if not getattr(agent, "_profile_hint", True):
+        pass
+    elif active_profile == "default":
         post_workspace_parts.append(
             "Active Hermes profile: default. Other profiles (if any) live "
             "under " + str(get_hermes_home()) + "/profiles/<name>/. Each profile has its own "
